@@ -5,8 +5,9 @@ import { Copy, Download, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTable, Section } from "@/components/quotation/DataTable";
 import { getQuotation } from "@/lib/api.functions";
-import { safeUrl, diamondLabelFor, formatCurrency, itemDiamondWeight, optionRows } from "@/lib/calc";
+import { safeUrl, diamondLabelFor, diamondTypeName, formatCurrency, itemDiamondWeight, optionRows } from "@/lib/calc";
 import { exportQuotationToPdf } from "@/lib/export";
+import { useDropdowns } from "@/hooks/use-dropdowns";
 import { DiamondLinkIcon } from "@/components/quotation/QuotationForm";
 
 const quotationQuery = (id: string) =>
@@ -45,6 +46,8 @@ export const Route = createFileRoute("/_app/quotation/$id")({
 function ViewQuotationPage() {
   const { id } = Route.useParams();
   const quotation = useSuspenseQuery(quotationQuery(id)).data;
+  const { diamondTypeLabel } = useDropdowns();
+  const labels = { "Lab-Grown": diamondTypeLabel("Lab-Grown"), Moissanite: diamondTypeLabel("Moissanite") };
   const fmt = (v: number) => formatCurrency(v, quotation?.currency ?? "INR");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -139,7 +142,7 @@ function ViewQuotationPage() {
             rows={item.diamonds.map((d, rowIndex) => [
               String(rowIndex + 1),
               d.description || "—",
-              d.type === "Moissanite" ? "Moissanite" : "Lab-Grown",
+              diamondTypeName(d.type, labels),
               d.shape || "—",
               d.size || "—",
               d.color || "—",
@@ -155,7 +158,7 @@ function ViewQuotationPage() {
           />
 
           <DataTable
-            headers={["Purity", "Grams", "Metal Total", `${diamondLabelFor(item)} Amount`, `Total (${diamondLabelFor(item)})`, `Final (${diamondLabelFor(item)})`]}
+            headers={["Purity", "Grams", "Metal Total", `${diamondLabelFor(item, labels)} Amount`, `Total (${diamondLabelFor(item, labels)})`, `Final (${diamondLabelFor(item, labels)})`]}
             empty="No summary."
             rows={optionRows(item, quotation.marginPct).map((o) => [
               o.purity,

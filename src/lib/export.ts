@@ -1,6 +1,8 @@
 import {
   currencySymbol,
   diamondLabelFor,
+  diamondTypeName,
+  type DiamondTypeLabels,
   safeUrl,
   formatCurrency,
   isItemFilled,
@@ -257,17 +259,17 @@ function drawItemPage(
   doc: JsPdfDoc,
   autoTable: AutoTable,
   font: string,
-  ctx: { source: Quotation; logo: Img; picture: Img; cur: Currency },
+  ctx: { source: Quotation; logo: Img; picture: Img; cur: Currency; labels: DiamondTypeLabels },
   item: QuotationItem,
   index: number,
   count: number,
   k: number,
 ): boolean {
-  const { source, logo, picture, cur } = ctx;
+  const { source, logo, picture, cur, labels } = ctx;
   const money = (v: number) => formatCurrency(v, cur);
   const sym = currencySymbol(cur);
   const vis = source.pdfVisibility ?? DEFAULT_PDF_VISIBILITY;
-  const diamondLabel = diamondLabelFor(item);
+  const diamondLabel = diamondLabelFor(item, labels);
   const startPage = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -456,7 +458,7 @@ function drawItemPage(
       item.diamonds.map((d, i) => [
         String(i + 1),
         d.description || DASH,
-         d.type === "Moissanite" ? "Moissanite" : "Lab-Grown",
+         diamondTypeName(d.type, labels),
         d.shape || DASH,
         d.size || DASH,
         d.color || DASH,
@@ -604,6 +606,20 @@ function drawFooters(doc: JsPdfDoc, font: string) {
   }
 }
 
+/** Current diamond type names from Manage Dropdowns; falls back to built-in names if unavailable. */
+async function loadDiamondTypeLabels(): Promise<DiamondTypeLabels> {
+  try {
+    const { listDropdownOptions } = await import("./dropdowns.functions");
+    const labels: DiamondTypeLabels = {};
+    for (const o of await listDropdownOptions()) {
+      if (o.list_key === "diamond_type" && (o.value === "Lab-Grown" || o.value === "Moissanite")) labels[o.value] = o.label;
+    }
+    return labels;
+  } catch {
+    return {};
+  }
+}
+
 /**
  * One A4 page per saved jewellery item. Each item gets the densest layout it
  * needs to fit its own page; items that still overflow are reported, never cut.
@@ -614,6 +630,7 @@ async function buildBest(source: Quotation): Promise<Built> {
   const items = source.items.map(recalcItem).filter(isItemFilled);
   const cur: Currency = source.currency === "USD" ? "USD" : "INR";
   const logo = await loadLogo();
+  const labels = await loadDiamondTypeLabels();
   const pictures = await Promise.all(items.map((i) => (i.images[0]?.url ? loadImage(i.images[0].url) : null)));
   const newDoc = async () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }) as JsPdfDoc;
@@ -628,7 +645,7 @@ async function buildBest(source: Quotation): Promise<Built> {
     let fits = false;
     for (const d of DENSITIES) {
       const scratch = await newDoc();
-      const overflow = drawItemPage(scratch.doc, autoTable, scratch.font, { source, logo, picture: pictures[i] ?? null, cur }, items[i]!, i, items.length, d);
+      const overflow = drawItemPage(scratch.doc, autoTable, scratch.font, { source, logo, picture: pictures[i] ?? null, cur, labels }, items[i]!, i, items.length, d);
       if (!overflow) {
         chosen = d;
         fits = true;
@@ -642,7 +659,7 @@ async function buildBest(source: Quotation): Promise<Built> {
   const { doc, font } = await newDoc();
   items.forEach((item, i) => {
     if (i > 0) doc.addPage();
-    drawItemPage(doc, autoTable, font, { source, logo, picture: pictures[i] ?? null, cur }, item, i, items.length, densities[i]!);
+    drawItemPage(doc, autoTable, font, { source, logo, picture: pictures[i] ?? null, cur, labels }, item, i, items.length, densities[i]!);
   });
   drawFooters(doc, font);
   return { doc, fits: overflowItems.length === 0, overflowItems };

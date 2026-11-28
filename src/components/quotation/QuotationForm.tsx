@@ -208,7 +208,7 @@ export function QuotationForm({
 
   const options = optionRows(item, toNumber(marginPct));
   const itemWeight = itemDiamondWeight(item);
-  const diamondLabel = diamondLabelFor(item);
+  const diamondLabel = diamondLabelFor(item, { "Lab-Grown": dropdowns.diamondTypeLabel("Lab-Grown"), Moissanite: dropdowns.diamondTypeLabel("Moissanite") });
 
   function pickCustomer(c: Customer) {
     setCustomerId(c.id);
@@ -1053,7 +1053,7 @@ export function QuotationForm({
                 <div className="text-sm font-semibold">
                   Item {index + 1} · {row.idSku || "Untitled"}
                 </div>
-                 <FinalOptionsTable rows={optionRows(row, toNumber(marginPct))} fmt={fmt} diamondLabel={diamondLabelFor(row)} />
+                 <FinalOptionsTable rows={optionRows(row, toNumber(marginPct))} fmt={fmt} diamondLabel={diamondLabelFor(row, { "Lab-Grown": dropdowns.diamondTypeLabel("Lab-Grown"), Moissanite: dropdowns.diamondTypeLabel("Moissanite") })} />
               </div>
             ))}
 

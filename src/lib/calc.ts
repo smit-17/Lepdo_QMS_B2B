@@ -485,9 +485,18 @@ export function recalcItem(item: QuotationItem): QuotationItem {
 }
 
 /** A mixed item prints one combined selected-row total, never unselected alternatives. */
-export function diamondLabelFor(item: QuotationItem): string {
+export function diamondLabelFor(item: QuotationItem, labels?: DiamondTypeLabels): string {
   const types = new Set(item.diamonds.map((d) => d.type));
-  return types.size > 1 ? "Diamonds" : (types.has("Moissanite") || (!types.size && item.diamondType === "Moissanite")) ? "Moissanite" : "Lab-Grown";
+  if (types.size > 1) return "Diamonds";
+  return diamondTypeName(types.has("Moissanite") || (!types.size && item.diamondType === "Moissanite") ? "Moissanite" : "Lab-Grown", labels);
+}
+
+/** Display names from Manage Dropdowns (diamond_type is rename-only); stored values stay fixed. */
+export type DiamondTypeLabels = Partial<Record<DiamondType, string>>;
+
+export function diamondTypeName(type: DiamondType | string | undefined, labels?: DiamondTypeLabels): string {
+  const key: DiamondType = type === "Moissanite" ? "Moissanite" : "Lab-Grown";
+  return labels?.[key]?.trim() || key;
 }
 
 /** An item counts only once it has an SKU or any entered data. */
