@@ -37,5 +37,7 @@ export function useDropdowns() {
       return list.length ? list : fallback.map((v) => ({ value: v, label: v }));
     },
     diamondTypeLabel,
+    diamondTypes: (current?: string) =>
+      choicesFor(all, "diamond_type", ["Lab-Grown", "Moissanite"], current),
   };
 }

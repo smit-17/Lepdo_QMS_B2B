@@ -11,9 +11,9 @@ export type DropdownOption = {
   active: boolean;
 };
 
-/** Lists users may add to / rename / remove. Diamond type is rename-only (tied to pricing). */
-export const EDITABLE_LISTS = ["category", "shape"] as const;
-export const RENAME_ONLY_LISTS = ["diamond_type"] as const;
+/** Lists users may add to / rename / remove. */
+export const EDITABLE_LISTS = ["category", "shape", "diamond_type"] as const;
+export const RENAME_ONLY_LISTS = [] as const;
 
 export const listDropdownOptions = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await db
@@ -52,10 +52,6 @@ export const saveDropdownList = createServerFn({ method: "POST" })
       .eq("list_key", data.listKey);
     if (error) throw new Error(error.message);
     const existingIds = new Set((existing ?? []).map((r) => r.id));
-    const renameOnly = data.listKey === "diamond_type";
-    if (renameOnly && data.options.some((o) => !o.id || !existingIds.has(o.id))) {
-      throw new Error("New diamond types need pricing settings and can't be added here");
-    }
     // Clear labels first so renames that swap names don't hit the unique index.
     const now = new Date().toISOString();
     for (const [i, o] of data.options.entries()) {
@@ -70,10 +66,9 @@ export const saveDropdownList = createServerFn({ method: "POST" })
     }
     for (const [i, o] of data.options.entries()) {
       if (o.id && existingIds.has(o.id)) {
-        const patch: { label: string; sort_order: number; updated_at: string; active?: boolean; value?: string } = { label: o.label, sort_order: i + 1, updated_at: now };
-        if (!renameOnly) patch["active"] = o.active;
-        // Editable lists store the shown label as the value for new selections.
-        if (!renameOnly) patch["value"] = o.label;
+        // For diamond_type, do not update `value` — stored quotation rows reference the original value.
+        const patch: { label: string; sort_order: number; updated_at: string; active?: boolean; value?: string } = { label: o.label, sort_order: i + 1, updated_at: now, active: o.active };
+        if (data.listKey !== "diamond_type") patch["value"] = o.label;
         const { error: e } = await db.from("dropdown_options").update(patch).eq("id", o.id);
         if (e) throw new Error(e.message);
       } else {
@@ -90,7 +85,7 @@ export const saveDropdownList = createServerFn({ method: "POST" })
     // Options removed from the list are deactivated, never deleted (history stays intact).
     const kept = new Set(data.options.map((o) => o.id).filter(Boolean));
     const removed = [...existingIds].filter((id) => !kept.has(id));
-    if (removed.length && !renameOnly) {
+    if (removed.length) {
       const { error: e } = await db
         .from("dropdown_options")
         .update({ active: false, updated_at: now })

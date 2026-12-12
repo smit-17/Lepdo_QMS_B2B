@@ -29,13 +29,7 @@ type Draft = { id?: string; label: string; active: boolean };
 const LISTS: { key: "category" | "shape" | "diamond_type"; title: string; section: string; renameOnly?: boolean; note?: string }[] = [
   { key: "category", title: "Jewellery categories", section: "Item details · Quotations search" },
   { key: "shape", title: "Diamond shapes", section: "Diamond rows" },
-  {
-    key: "diamond_type",
-    title: "Diamond / stone types",
-    section: "Diamond rows",
-    renameOnly: true,
-    note: "Each type has its own price per carat, so new types can't be added here — rename only.",
-  },
+  { key: "diamond_type", title: "Diamond / stone types", section: "Diamond rows" },
 ];
 
 function ListEditor({ listKey, title, section, renameOnly, note, rows }: Omit<(typeof LISTS)[number], "key"> & { listKey: (typeof LISTS)[number]["key"]; rows: DropdownOption[] }) {

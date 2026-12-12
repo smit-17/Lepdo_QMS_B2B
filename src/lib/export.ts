@@ -147,6 +147,52 @@ async function loadImage(url: string): Promise<{ data: string; ratio: number } |
   }
 }
 
+/** Re-encodes a photo as a flat JPEG so every browser-decodable format, EXIF rotation and transparency embed correctly. */
+async function loadItemPicture(url: string): Promise<{ data: string; ratio: number } | null> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("decode failed"));
+        el.src = objectUrl;
+      });
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      if (!srcW || !srcH) return null;
+      const scale = Math.min(1, 1600 / Math.max(srcW, srcH));
+      const w = Math.max(1, Math.round(srcW * scale));
+      const h = Math.max(1, Math.round(srcH * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      return { data: canvas.toDataURL("image/jpeg", 0.9), ratio: w / h };
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return null;
+  }
+}
+
+async function firstLoadablePicture(urls: string[]) {
+  for (const url of urls) {
+    if (!url) continue;
+    const loaded = (await loadItemPicture(url)) ?? (await loadImage(url));
+    if (loaded) return loaded;
+  }
+  return null;
+}
+
 let logoCache: { data: string; ratio: number } | null | undefined;
 async function loadLogo() {
   if (logoCache === undefined) logoCache = await loadImage("/favicon.png");
@@ -631,7 +677,7 @@ async function buildBest(source: Quotation): Promise<Built> {
   const cur: Currency = source.currency === "USD" ? "USD" : "INR";
   const logo = await loadLogo();
   const labels = await loadDiamondTypeLabels();
-  const pictures = await Promise.all(items.map((i) => (i.images[0]?.url ? loadImage(i.images[0].url) : null)));
+  const pictures = await Promise.all(items.map((i) => firstLoadablePicture(i.images.map((img) => img.url))));
   const newDoc = async () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }) as JsPdfDoc;
     return { doc, font: await registerPdfFont(doc) };

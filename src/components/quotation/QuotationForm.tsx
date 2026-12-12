@@ -52,6 +52,16 @@ import {
   type QuotationItem,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const STEPS = [
   "Customer",
@@ -141,6 +151,8 @@ export function QuotationForm({
       silverMakingRate: makingRateFor(metalPrices, "Silver"),
       platinumMakingRate: makingRateFor(metalPrices, "Platinum"),
     });
+  const [confirmRemoveItem, setConfirmRemoveItem] = useState<number | null>(null);
+  const [confirmRemoveDiamond, setConfirmRemoveDiamond] = useState<string | null>(null);
   const [items, setItems] = useState<QuotationItem[]>(
     initial?.items?.length ? initial.items.map(recalcItem) : [newItem()],
   );
@@ -469,7 +481,7 @@ export function QuotationForm({
                 type="button"
                 variant="ghost"
                 aria-label={`Remove item ${index + 1}`}
-                onClick={() => removeItem(index)}
+                onClick={() => setConfirmRemoveItem(index)}
                 className="rounded-r-md border border-l-0 border-border bg-card px-2 py-1 text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="size-3" />
@@ -825,8 +837,7 @@ export function QuotationForm({
                       </td>
                        <td className="px-2 py-1.5">
                          <select aria-label={`Diamond Type row ${index + 1}`} className={cn(selectClass, "w-44")} value={row.type} onChange={(e) => patchDiamond(row.key, { type: e.target.value as DiamondType })}>
-                           <option value="Lab-Grown">{dropdowns.diamondTypeLabel("Lab-Grown")}</option>
-                           <option value="Moissanite">{dropdowns.diamondTypeLabel("Moissanite")}</option>
+                           {dropdowns.diamondTypes(row.type).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                          </select>
                        </td>
                       <td className="px-2 py-1.5">
@@ -938,9 +949,7 @@ export function QuotationForm({
                           variant="ghost"
                           size="icon"
                           aria-label={`Delete diamond row ${index + 1}`}
-                          onClick={() =>
-                            patchItem({ diamonds: item.diamonds.filter((d) => d.key !== row.key) })
-                          }
+                          onClick={() => setConfirmRemoveDiamond(row.key)}
                         >
                           <Trash2 className="size-4 text-destructive" />
                         </Button>
@@ -979,10 +988,10 @@ export function QuotationForm({
                       <strong className="min-w-0 text-sm">Diamond {index + 1}</strong>
                       <div className="flex shrink-0">
                         <Button type="button" variant="ghost" size="icon" aria-label={`Copy diamond row ${index + 1}`} onClick={() => copyDiamond(row)}><Copy className="size-4" /></Button>
-                        <Button type="button" variant="ghost" size="icon" aria-label={`Delete diamond row ${index + 1}`} onClick={() => patchItem({ diamonds: item.diamonds.filter((d) => d.key !== row.key) })}><Trash2 className="size-4 text-destructive" /></Button>
+                        <Button type="button" variant="ghost" size="icon" aria-label={`Delete diamond row ${index + 1}`} onClick={() => setConfirmRemoveDiamond(row.key)}><Trash2 className="size-4 text-destructive" /></Button>
                       </div>
                     </div>
-                    <Field label="Diamond Type"><select aria-label={`Diamond Type row ${index + 1}`} className={selectClass} value={row.type} onChange={(e) => patchDiamond(row.key, { type: e.target.value as DiamondType })}><option value="Lab-Grown">{dropdowns.diamondTypeLabel("Lab-Grown")}</option><option value="Moissanite">{dropdowns.diamondTypeLabel("Moissanite")}</option></select></Field>
+                    <Field label="Diamond Type"><select aria-label={`Diamond Type row ${index + 1}`} className={selectClass} value={row.type} onChange={(e) => patchDiamond(row.key, { type: e.target.value as DiamondType })}>{dropdowns.diamondTypes(row.type).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></Field>
                     <Field label="Description"><Input value={row.description} onChange={(e) => patchDiamond(row.key, { description: e.target.value })} /></Field>
                     <div className="grid grid-cols-2 gap-3">
                       <Field label="Shape"><select className={selectClass} value={row.shape} onChange={(e) => patchDiamond(row.key, autoPrice(row, { shape: e.target.value }))}><option value="">Shape</option>{withCurrent(shapes, row.shape).map((shape) => <option key={shape} value={shape}>{shape}</option>)}</select></Field>
@@ -1139,6 +1148,34 @@ export function QuotationForm({
           Next
         </Button>
       </div>
+
+      {/* Confirm remove item */}
+      <AlertDialog open={confirmRemoveItem !== null} onOpenChange={(open) => !open && setConfirmRemoveItem(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove item {confirmRemoveItem !== null ? confirmRemoveItem + 1 : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>This item and all its data will be removed from the quotation.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (confirmRemoveItem !== null) { removeItem(confirmRemoveItem); setConfirmRemoveItem(null); } }}>Remove</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirm remove diamond row */}
+      <AlertDialog open={confirmRemoveDiamond !== null} onOpenChange={(open) => !open && setConfirmRemoveDiamond(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove diamond row?</AlertDialogTitle>
+            <AlertDialogDescription>This diamond row will be deleted from the item.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (confirmRemoveDiamond !== null) { patchItem({ diamonds: item.diamonds.filter((d) => d.key !== confirmRemoveDiamond) }); setConfirmRemoveDiamond(null); } }}>Remove</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
