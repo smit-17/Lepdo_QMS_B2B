@@ -23,3 +23,4 @@
 - Metal option rows carry manualGrams/manualRate flags; recalc and auto-convert never overwrite flagged values. Why: per-row manual overrides.
 - Diamond weights are kept to 3 decimals (round3) and typed through a string-backed input. Why: entries like 0.005 ct.
 - Colours follow the LEPDO Brand Guidelines: Orange #FF6624, Indigo #2329A8, Cream #F2E7E1, Blue #355CF5, Amber #FF9B29. Set them in src/styles.css tokens and the constants in src/lib/export.ts. Why: brand consistency.
+- The PDF shows every item image side by side (one or two beside final pricing; three or more in rows of up to five above it). Why: user requirement.

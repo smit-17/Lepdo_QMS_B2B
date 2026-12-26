@@ -187,13 +187,12 @@ async function loadItemPicture(url: string): Promise<{ data: string; ratio: numb
   }
 }
 
-async function firstLoadablePicture(urls: string[]) {
-  for (const url of urls) {
-    if (!url) continue;
-    const loaded = (await loadItemPicture(url)) ?? (await loadImage(url));
-    if (loaded) return loaded;
-  }
-  return null;
+/** Every picture of an item that can be loaded, in upload order. */
+async function loadPictures(urls: string[]) {
+  const loaded = await Promise.all(
+    urls.filter(Boolean).map(async (url) => (await loadItemPicture(url)) ?? (await loadImage(url))),
+  );
+  return loaded.filter((picture) => picture !== null);
 }
 
 let logoCache: { data: string; ratio: number } | null | undefined;
@@ -308,13 +307,13 @@ function drawItemPage(
   doc: JsPdfDoc,
   autoTable: AutoTable,
   font: string,
-  ctx: { source: Quotation; logo: Img; picture: Img; cur: Currency; labels: DiamondTypeLabels },
+  ctx: { source: Quotation; logo: Img; pictures: NonNullable<Img>[]; cur: Currency; labels: DiamondTypeLabels },
   item: QuotationItem,
   index: number,
   count: number,
   k: number,
 ): boolean {
-  const { source, logo, picture, cur, labels } = ctx;
+  const { source, logo, pictures, cur, labels } = ctx;
   const money = (v: number) => formatCurrency(v, cur);
   const sym = currencySymbol(cur);
   const vis = source.pdfVisibility ?? DEFAULT_PDF_VISIBILITY;
@@ -437,34 +436,45 @@ function drawItemPage(
 
   const options = pdfOptions(item, source.marginPct);
 
-   // Image and final pricing share the same horizontal band.
-    const box = Math.round(110 * k);
+  // Pictures sit side by side. One or two share the band with final pricing;
+  // three or more take their own rows (up to five each) with pricing underneath.
+  const pictureGap = 8;
+  const perRow = 5;
+  const beside = pictures.length <= 2;
+  const box = Math.min(Math.round(110 * k), Math.floor((contentWidth - pictureGap * (perRow - 1)) / perRow));
+  const single = Math.round(110 * k);
+  const size = beside ? single : box;
   const top = cursor;
-  if (picture) {
-    const w = picture.ratio >= 1 ? box : box * picture.ratio;
-    const h = picture.ratio >= 1 ? box / picture.ratio : box;
+  pictures.forEach((picture, i) => {
+    const x = margin + (i % perRow) * (size + pictureGap);
+    const y = top + Math.floor(i / perRow) * (size + pictureGap);
+    const w = picture.ratio >= 1 ? size : size * picture.ratio;
+    const h = picture.ratio >= 1 ? size / picture.ratio : size;
     try {
       doc.setDrawColor(211, 212, 238);
-      doc.roundedRect(margin, top, box, box, 3, 3, "S");
-      doc.addImage(picture.data, margin + (box - w) / 2, top + (box - h) / 2, w, h);
+      doc.roundedRect(x, y, size, size, 3, 3, "S");
+      doc.addImage(picture.data, x + (size - w) / 2, y + (size - h) / 2, w, h);
     } catch {
       /* unsupported image */
     }
-  }
+  });
+  const rows = Math.ceil(pictures.length / perRow);
+  const picturesBottom = rows ? top + rows * (size + pictureGap) - pictureGap : top;
+  const priceTop = beside ? top : picturesBottom + 8 * k;
    const pct = source.marginPct;
    const showMargin = pct > 0 && vis.margin;
-   const sideX = picture ? margin + box + 14 : margin;
+   const sideX = beside && pictures.length ? margin + pictures.length * (size + pictureGap) + 6 : margin;
    const sideWidth = pageWidth - margin - sideX;
    doc.setFont(font, "bold");
   doc.setFontSize(8.5 * k + 0.8);
   doc.setTextColor(...INDIGO);
-   doc.text("Final pricing — choose one option", sideX, top + 7);
+   doc.text("Final pricing — choose one option", sideX, priceTop + 7);
    const finalHead = showMargin
      ? ["Purity", `Cost (${sym})`, `Margin (${sym})`, `Final (${sym})`]
      : ["Purity", `Final Price (${sym})`];
    autoTable(doc, {
      ...table,
-     startY: top + 10,
+     startY: priceTop + 10,
      margin: { left: sideX, right: margin },
      tableWidth: sideWidth,
      head: [finalHead],
@@ -479,7 +489,7 @@ function drawItemPage(
        ? { 0: { fontStyle: "bold" }, 1: R, 2: R, 3: { ...R, fontStyle: "bold" } }
        : { 0: { fontStyle: "bold" }, 1: { ...R, fontStyle: "bold" } },
    });
-   cursor = Math.max(picture ? top + box : top, finalY()) + 8 * k;
+   cursor = Math.max(picturesBottom, finalY()) + 8 * k;
    doc.text("Metal & making", margin, cursor + 7);
   autoTable(doc, {
     ...table,
@@ -681,7 +691,7 @@ async function buildBest(source: Quotation): Promise<Built> {
   const cur: Currency = source.currency === "USD" ? "USD" : "INR";
   const logo = await loadLogo();
   const labels = await loadDiamondTypeLabels();
-  const pictures = await Promise.all(items.map((i) => firstLoadablePicture(i.images.map((img) => img.url))));
+  const pictures = await Promise.all(items.map((i) => loadPictures(i.images.map((img) => img.url))));
   const newDoc = async () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }) as JsPdfDoc;
     return { doc, font: await registerPdfFont(doc) };
@@ -695,7 +705,7 @@ async function buildBest(source: Quotation): Promise<Built> {
     let fits = false;
     for (const d of DENSITIES) {
       const scratch = await newDoc();
-      const overflow = drawItemPage(scratch.doc, autoTable, scratch.font, { source, logo, picture: pictures[i] ?? null, cur, labels }, items[i]!, i, items.length, d);
+      const overflow = drawItemPage(scratch.doc, autoTable, scratch.font, { source, logo, pictures: pictures[i] ?? [], cur, labels }, items[i]!, i, items.length, d);
       if (!overflow) {
         chosen = d;
         fits = true;
@@ -709,7 +719,7 @@ async function buildBest(source: Quotation): Promise<Built> {
   const { doc, font } = await newDoc();
   items.forEach((item, i) => {
     if (i > 0) doc.addPage();
-    drawItemPage(doc, autoTable, font, { source, logo, picture: pictures[i] ?? null, cur, labels }, item, i, items.length, densities[i]!);
+    drawItemPage(doc, autoTable, font, { source, logo, pictures: pictures[i] ?? [], cur, labels }, item, i, items.length, densities[i]!);
   });
   drawFooters(doc, font);
   return { doc, fits: overflowItems.length === 0, overflowItems };
