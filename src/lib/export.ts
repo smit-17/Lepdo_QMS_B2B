@@ -195,7 +195,7 @@ async function firstLoadablePicture(urls: string[]) {
 
 let logoCache: { data: string; ratio: number } | null | undefined;
 async function loadLogo() {
-  if (logoCache === undefined) logoCache = await loadImage("/favicon.png");
+  if (logoCache === undefined) logoCache = await loadImage("/logo.png");
   return logoCache;
 }
 
@@ -332,11 +332,14 @@ function drawItemPage(
   doc.rect(0, headerH, pageWidth, 2, "F");
   let headerLeft = margin;
   if (logo) {
-    const h = headerH - 18;
+    const h = headerH - 22;
     const w = h * (logo.ratio || 1);
     try {
-      doc.addImage(logo.data, margin, 9, w, h);
-      headerLeft = margin + w + 8;
+      // White plate keeps the blue wordmark readable on the navy header.
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(margin, 7, w + 12, h + 8, 4, 4, "F");
+      doc.addImage(logo.data, margin + 6, 11, w, h);
+      headerLeft = margin + w + 22;
     } catch {
       /* ignore */
     }
@@ -344,11 +347,12 @@ function drawItemPage(
   doc.setTextColor(255, 255, 255);
   doc.setFont(font, "bold");
   doc.setFontSize(15);
-  doc.text("LEPDO", headerLeft, 22);
+  // The logo already spells the name; print it as text only if the image failed to load.
+  if (headerLeft === margin) doc.text("LEPDO", headerLeft, 22);
   doc.setFont(font, "normal");
   doc.setFontSize(8);
   doc.setTextColor(...GOLD);
-  doc.text("Jewellery Quotation", headerLeft, 34);
+  doc.text("Jewellery Quotation", headerLeft, headerLeft === margin ? 34 : 26);
   doc.setTextColor(255, 255, 255);
   doc.setFont(font, "bold");
   doc.setFontSize(10.5);

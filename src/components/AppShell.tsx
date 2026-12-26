@@ -46,14 +46,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             <img
-              src="/favicon.png"
+              src="/logo.png"
               alt="Lepdo"
-              className="h-8 w-8 shrink-0 rounded-full object-contain"
-              width={32}
-              height={32}
+              className="h-9 w-auto shrink-0 rounded-md bg-white px-2 py-1"
+              width={83}
+              height={36}
             />
             <span className="truncate font-display text-lg font-bold tracking-tight brand-text-gradient">
-              Lepdo QMS
+              QMS
             </span>
           </Link>
 

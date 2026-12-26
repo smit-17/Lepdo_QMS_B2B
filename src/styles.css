@@ -171,6 +171,18 @@
   h3 {
     font-family: var(--font-display);
   }
+
+  /* Hide the up/down spinner arrows on every number input. */
+  input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
 }
 
 @utility brand-gradient {
