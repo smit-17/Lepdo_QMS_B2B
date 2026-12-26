@@ -120,9 +120,12 @@ export async function exportQuotationsToExcel(quotations: Quotation[], fileName:
   XLSX.writeFile(workbook, `${fileName}.xlsx`);
 }
 
-const NAVY: [number, number, number] = [45, 45, 97];
-const GOLD: [number, number, number] = [226, 174, 64];
-const LIGHT: [number, number, number] = [246, 246, 250];
+// LEPDO brand palette (Brand Guidelines).
+const INDIGO: [number, number, number] = [35, 41, 168];
+const ORANGE: [number, number, number] = [255, 102, 36];
+const AMBER: [number, number, number] = [255, 155, 41];
+const CREAM: [number, number, number] = [242, 231, 225];
+const LIGHT: [number, number, number] = [233, 234, 246]; // Indigo 10% tint
 
 async function loadImage(url: string): Promise<{ data: string; ratio: number } | null> {
   try {
@@ -195,7 +198,7 @@ async function firstLoadablePicture(urls: string[]) {
 
 let logoCache: { data: string; ratio: number } | null | undefined;
 async function loadLogo() {
-  if (logoCache === undefined) logoCache = await loadImage("/logo.png");
+  if (logoCache === undefined) logoCache = await loadImage("/logo-reverse.png");
   return logoCache;
 }
 
@@ -326,34 +329,31 @@ function drawItemPage(
 
   // Compact header
   const headerH = 46;
-  doc.setFillColor(...NAVY);
+  doc.setFillColor(...INDIGO);
   doc.rect(0, 0, pageWidth, headerH, "F");
-  doc.setFillColor(...GOLD);
+  doc.setFillColor(...ORANGE);
   doc.rect(0, headerH, pageWidth, 2, "F");
   let headerLeft = margin;
   if (logo) {
-    const h = headerH - 22;
+    const h = headerH - 16;
     const w = h * (logo.ratio || 1);
     try {
-      // White plate keeps the blue wordmark readable on the navy header.
-      doc.setFillColor(255, 255, 255);
-      doc.roundedRect(margin, 7, w + 12, h + 8, 4, 4, "F");
-      doc.addImage(logo.data, margin + 6, 11, w, h);
-      headerLeft = margin + w + 22;
+      doc.addImage(logo.data, margin, 8, w, h);
+      headerLeft = margin + w + 18;
     } catch {
       /* ignore */
     }
   }
-  doc.setTextColor(255, 255, 255);
+  doc.setTextColor(...CREAM);
   doc.setFont(font, "bold");
   doc.setFontSize(15);
   // The logo already spells the name; print it as text only if the image failed to load.
   if (headerLeft === margin) doc.text("LEPDO", headerLeft, 22);
   doc.setFont(font, "normal");
   doc.setFontSize(8);
-  doc.setTextColor(...GOLD);
+  doc.setTextColor(...AMBER);
   doc.text("Jewellery Quotation", headerLeft, headerLeft === margin ? 34 : 26);
-  doc.setTextColor(255, 255, 255);
+  doc.setTextColor(...CREAM);
   doc.setFont(font, "bold");
   doc.setFontSize(10.5);
   if (source.id && source.id !== "DRAFT") {
@@ -386,7 +386,7 @@ function drawItemPage(
     doc.setTextColor(120, 120, 140);
     doc.text(label, x, y);
     doc.setFont(font, "bold");
-    doc.setTextColor(...NAVY);
+    doc.setTextColor(...INDIGO);
     doc.text(value, x + 48, y);
   };
    kv("Customer", customer, margin + 8, cardTop + 12);
@@ -399,7 +399,7 @@ function drawItemPage(
   // Item title
   doc.setFont(font, "bold");
   doc.setFontSize(11);
-  doc.setTextColor(...NAVY);
+  doc.setTextColor(...INDIGO);
    const titleWidth = contentWidth - (item.category ? 110 : 0);
    doc.text(wrap(`Item ${index + 1} of ${count}${item.idSku ? `  ${DASH}  ${item.idSku}` : ""}`, titleWidth), margin, cursor + 4);
   if (item.category) {
@@ -416,21 +416,21 @@ function drawItemPage(
       font,
       fontSize: 7.6 * k + 0.8,
       cellPadding: 3 * k,
-      lineColor: [220, 220, 230] as [number, number, number],
+      lineColor: [211, 212, 238] as [number, number, number],
       lineWidth: 0.4,
       minCellHeight: 18 * k,
       overflow: "linebreak" as const,
       valign: "middle" as const,
       textColor: [30, 30, 50] as [number, number, number],
     },
-     headStyles: { font, fillColor: NAVY, textColor: 255, fontStyle: "bold" as const, halign: "center" as const, valign: "middle" as const },
+     headStyles: { font, fillColor: INDIGO, textColor: CREAM, fontStyle: "bold" as const, halign: "center" as const, valign: "middle" as const },
     rowPageBreak: "avoid" as const,
   };
   const R = { halign: "right" as const };
   const sectionTitle = (label: string) => {
     doc.setFont(font, "bold");
     doc.setFontSize(8.5 * k + 0.8);
-    doc.setTextColor(...NAVY);
+    doc.setTextColor(...INDIGO);
     doc.text(label, margin, cursor + 7);
     cursor += 10;
   };
@@ -444,7 +444,7 @@ function drawItemPage(
     const w = picture.ratio >= 1 ? box : box * picture.ratio;
     const h = picture.ratio >= 1 ? box / picture.ratio : box;
     try {
-      doc.setDrawColor(220, 220, 230);
+      doc.setDrawColor(211, 212, 238);
       doc.roundedRect(margin, top, box, box, 3, 3, "S");
       doc.addImage(picture.data, margin + (box - w) / 2, top + (box - h) / 2, w, h);
     } catch {
@@ -457,7 +457,7 @@ function drawItemPage(
    const sideWidth = pageWidth - margin - sideX;
    doc.setFont(font, "bold");
   doc.setFontSize(8.5 * k + 0.8);
-  doc.setTextColor(...NAVY);
+  doc.setTextColor(...INDIGO);
    doc.text("Final pricing — choose one option", sideX, top + 7);
    const finalHead = showMargin
      ? ["Purity", `Cost (${sym})`, `Margin (${sym})`, `Final (${sym})`]
@@ -468,7 +468,7 @@ function drawItemPage(
      margin: { left: sideX, right: margin },
      tableWidth: sideWidth,
      head: [finalHead],
-     headStyles: { ...table.headStyles, fillColor: GOLD, textColor: NAVY },
+     headStyles: { ...table.headStyles, fillColor: AMBER, textColor: INDIGO },
      body: options.length
        ? options.map((o) => showMargin
          ? [o.purity, money(o.selectedTotal), money(o.selectedFinal - o.selectedTotal), money(o.selectedFinal)]
@@ -558,7 +558,7 @@ function drawItemPage(
         const s = 5;
         const ax = x + width - s - 2;
         const ay = y + height / 2 - s / 2;
-        doc.setDrawColor(37, 99, 235);
+        doc.setDrawColor(53, 92, 245);
         doc.setLineWidth(0.8);
         doc.line(ax, ay + s, ax + s, ay);
         doc.line(ax + s * 0.4, ay, ax + s, ay);
@@ -594,7 +594,7 @@ function drawItemPage(
     doc.text(label, x + 8, cursor + 11);
     doc.setFont(font, "bold");
     doc.setFontSize(10 * k + 1);
-    doc.setTextColor(...NAVY);
+    doc.setTextColor(...INDIGO);
     doc.text(value, x + 8, cursor + ch - 7);
   });
   cursor += ch + 6;
@@ -627,7 +627,7 @@ function drawFooters(doc: JsPdfDoc, font: string) {
   const count = doc.getNumberOfPages();
   for (let page = 1; page <= count; page += 1) {
     doc.setPage(page);
-    doc.setFillColor(...NAVY);
+    doc.setFillColor(...INDIGO);
     doc.rect(0, footerTop, pageWidth, 24, "F");
     // Tagline sits in the page body, just above the footer bar (not inside it).
     doc.setFont(font, "normal");
@@ -644,9 +644,9 @@ function drawFooters(doc: JsPdfDoc, font: string) {
     doc.text("Making Time: 6–10 Days", 28, pageHeight - 114);
     doc.setFont(font, "normal");
     doc.setFontSize(7);
-    doc.setTextColor(255, 255, 255);
+    doc.setTextColor(...CREAM);
     doc.text("LEPDO  ·  Fine Jewellery Manufacturing", 28, pageHeight - 16);
-    doc.setTextColor(...GOLD);
+    doc.setTextColor(...AMBER);
     doc.text(
       `Page ${page} of ${count}  ·  Prices subject to current rates`,
       pageWidth - 28,

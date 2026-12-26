@@ -42,17 +42,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-primary text-primary-foreground">
+      <header className="sticky top-0 z-40 border-b-2 border-gold bg-navy text-[#F2E7E1]">
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <Link to="/" className="flex min-w-0 items-center gap-4">
             <img
-              src="/logo.png"
+              src="/logo-reverse.png"
               alt="Lepdo"
-              className="h-9 w-auto shrink-0 rounded-md bg-white px-2 py-1"
-              width={83}
-              height={36}
+              className="h-auto w-[150px] shrink-0"
+              width={150}
+              height={51}
             />
-            <span className="truncate font-display text-lg font-bold tracking-tight brand-text-gradient">
+            <span className="truncate font-display text-lg font-bold tracking-tight text-gold-soft">
               QMS
             </span>
           </Link>
@@ -64,8 +64,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={item.to}
                   to={item.to}
                   activeOptions={{ exact: item.to === "/" }}
-                  className="rounded-md px-3 py-2 text-sm font-medium text-primary-foreground/70 transition-colors hover:bg-white/10 hover:text-primary-foreground"
-                  activeProps={{ className: "bg-white/12 !text-accent" }}
+                  className="rounded-md px-3 py-2 text-sm font-medium text-[#F2E7E1]/70 transition-colors hover:bg-white/10 hover:text-[#F2E7E1]"
+                  activeProps={{ className: "bg-white/12 !text-gold-soft" }}
                 >
                   {item.label}
                 </Link>
@@ -92,8 +92,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={item.to}
                 activeOptions={{ exact: item.to === "/" }}
                 onClick={() => setOpen(false)}
-                className="block rounded-md px-3 py-2.5 text-sm font-medium text-primary-foreground/80"
-                activeProps={{ className: "bg-white/10 !text-accent" }}
+                className="block rounded-md px-3 py-2.5 text-sm font-medium text-[#F2E7E1]/80"
+                activeProps={{ className: "bg-white/10 !text-gold-soft" }}
               >
                 {item.label}
               </Link>

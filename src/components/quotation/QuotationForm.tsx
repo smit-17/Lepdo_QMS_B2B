@@ -78,7 +78,7 @@ const STEPS = [
 const DIAMOND_COLUMN_WIDTHS = [2, 9, 13, 8, 7, 4.5, 6, 6, 4.5, 4, 6, 7.5, 9, 5, 3, 5.5];
 
 const selectClass =
-  "h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+  "h-9 w-full rounded-md border border-input bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
 function Field({
   label,
