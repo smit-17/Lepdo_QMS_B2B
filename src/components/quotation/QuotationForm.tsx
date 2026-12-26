@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useDropdowns } from "@/hooks/use-dropdowns";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Percent, Eye, EyeOff, FileSearch, Loader2, Plus, RotateCcw, Save, Pencil, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Percent, Eye, EyeOff, FileSearch, Loader2, Plus, RotateCcw, Save, Pencil, Trash2, Link2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageUploader } from "@/components/quotation/ImageUploader";
 import { CustomerPicker } from "@/components/quotation/CustomerPicker";
@@ -72,6 +73,9 @@ const STEPS = [
   "Summary",
   "Final",
 ] as const;
+
+// Percent widths of the 16 diamond table columns, so each row fits on one line without scrolling.
+const DIAMOND_COLUMN_WIDTHS = [2, 9, 13, 8, 7, 4.5, 6, 6, 4.5, 4, 6, 7.5, 9, 5, 3, 5.5];
 
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
@@ -795,29 +799,34 @@ export function QuotationForm({
                 </label>
               )}
             </div>
-             <div className="max-w-full overflow-x-auto rounded-lg border border-border">
-               <table className="w-full min-w-[1520px] text-sm max-sm:hidden">
-                <thead className="bg-muted/60 text-xs tracking-wide text-muted-foreground uppercase">
+             <div className="max-w-full overflow-hidden rounded-lg border border-border">
+               <table className="w-full table-fixed text-xs max-lg:hidden">
+                <colgroup>
+                  {DIAMOND_COLUMN_WIDTHS.map((width, i) => (
+                    <col key={i} style={{ width: `${width}%` }} />
+                  ))}
+                </colgroup>
+                <thead className="bg-muted/60 text-[10px] text-muted-foreground uppercase">
                   <tr>
                     {[
-                      "SR",
+                      "Sr",
                       "Description",
-                       "Diamond Type",
+                      "Type",
                       "Shape",
                       "Size",
                       "Color",
                       "Clarity",
                       "Cut",
-                      "Certificate",
-                      "Pieces",
-                      "Total weight (ct)",
-                       `Price /ct (${sym})`,
-                       `Amount (${sym})`,
-                      "Row margin",
+                      "Cert.",
+                      "Pcs",
+                      "Weight (ct)",
+                      `Price /ct (${sym})`,
+                      `Amount (${sym})`,
+                      "Margin",
                       "Link",
-                      "Actions",
-                    ].map((head) => (
-                      <th key={head} className="px-2 py-2 text-left font-medium whitespace-nowrap">
+                      "",
+                    ].map((head, i) => (
+                      <th key={i} className="px-1 py-2 text-left align-bottom font-semibold">
                         {head}
                       </th>
                     ))}
@@ -826,23 +835,23 @@ export function QuotationForm({
                 <tbody>
                   {item.diamonds.map((row, index) => (
                     <tr key={row.key} className="border-t border-border align-middle">
-                      <td className="px-2 py-1.5 text-center text-xs font-semibold">{index + 1}</td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-0.5 py-1.5 text-center text-xs font-semibold">{index + 1}</td>
+                      <td className="px-0.5 py-1.5">
                         <Input
-                          className="h-9 w-40"
+                          className="h-8 px-1.5 text-xs md:text-xs"
                            aria-label={`Description row ${index + 1}`}
                           value={row.description}
                           onChange={(e) => patchDiamond(row.key, { description: e.target.value })}
                         />
                       </td>
-                       <td className="px-2 py-1.5">
-                         <select aria-label={`Diamond Type row ${index + 1}`} className={cn(selectClass, "w-44")} value={row.type} onChange={(e) => patchDiamond(row.key, { type: e.target.value as DiamondType })}>
+                       <td className="px-0.5 py-1.5">
+                         <select aria-label={`Diamond Type row ${index + 1}`} className={cn(selectClass, "h-8 px-0.5 text-xs")} value={row.type} onChange={(e) => patchDiamond(row.key, { type: e.target.value as DiamondType })}>
                            {dropdowns.diamondTypes(row.type).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                          </select>
                        </td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-0.5 py-1.5">
                         <select
-                          className={cn(selectClass, "w-32")}
+                          className={cn(selectClass, "h-8 px-0.5 text-xs")}
                           value={row.shape}
                           onChange={(e) =>
                             patchDiamond(row.key, autoPrice(row, { shape: e.target.value }))
@@ -856,9 +865,9 @@ export function QuotationForm({
                           ))}
                         </select>
                       </td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-0.5 py-1.5">
                         <Input
-                          className="h-9 w-28"
+                          className="h-8 px-1.5 text-xs md:text-xs"
                           aria-label={`Size row ${index + 1}`}
                           placeholder="e.g. 1.5 mm"
                           value={row.size}
@@ -868,27 +877,30 @@ export function QuotationForm({
                         />
                       </td>
                       {(["color", "clarity", "cut", "certificate"] as const).map((f) => (
-                        <td key={f} className="px-2 py-1.5">
+                        <td key={f} className="px-0.5 py-1.5">
                           <Input
-                            className="h-9 w-24"
+                            className="h-8 px-1.5 text-xs md:text-xs"
+                            aria-label={`${f} row ${index + 1}`}
+                            title={row[f]}
                             value={row[f]}
                             onChange={(e) => patchDiamond(row.key, { [f]: e.target.value })}
                           />
                         </td>
                       ))}
-                      <td className="px-2 py-1.5">
+                      <td className="px-0.5 py-1.5">
                         <Input
-                          className="h-9 w-20 text-right"
+                          className="h-8 px-1.5 text-xs md:text-xs text-right"
+                          aria-label={`Pieces row ${index + 1}`}
                           type="number"
                           min={0}
                           value={row.pieces || ""}
                           onChange={(e) => patchDiamond(row.key, { pieces: toNumber(e.target.value) })}
                         />
                       </td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-0.5 py-1.5">
                         <DecimalInput
                           aria-label={`Total weight row ${index + 1}`}
-                          className="h-9 w-24 text-right"
+                          className="h-8 px-1.5 text-xs md:text-xs text-right"
                           value={row.totalWeightCt}
                           onValue={(v) => patchDiamond(row.key, { totalWeightCt: v })}
                         />
@@ -896,10 +908,10 @@ export function QuotationForm({
                       {(() => {
                          const isMoiss = row.type === "Moissanite";
                          const f = isMoiss ? "moissPricePerCt" : "lgdPricePerCt";
-                        return <td className="px-2 py-1.5">
+                        return <td className="px-0.5 py-1.5">
                           <Input
                             aria-label={`${isMoiss ? "Moiss." : "LGD"} /ct row ${index + 1}`}
-                            className="h-9 w-28 text-right"
+                            className="h-8 px-1.5 text-xs md:text-xs text-right"
                             type="number"
                             min={0}
                             step="0.01"
@@ -907,38 +919,34 @@ export function QuotationForm({
                             onChange={(e) => patchDiamond(row.key, { [f]: toNumber(e.target.value) })}
                           />
                           {item.diamondMarginPct > 0 && (
-                            <div className="mt-0.5 text-right text-[11px] text-muted-foreground tabular-nums">
+                            <div className="mt-0.5 text-right text-[10px] text-muted-foreground tabular-nums">
                               +{item.diamondMarginPct}% = {fmt(isMoiss ? row.moissRateFinal : row.lgdRateFinal)}
                             </div>
                           )}
                         </td>;
                       })()}
-                      <td className="px-2 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                      <td className="px-0.5 py-1.5 text-right font-semibold tabular-nums break-words">
                          {fmt(row.amount)}
                         {row.rowMarginOn && row.rowMarginPct > 0 && (
-                          <div className="text-[11px] font-normal text-muted-foreground">cost {fmt(row.baseAmount)}</div>
+                          <div className="text-[10px] font-normal text-muted-foreground">cost {fmt(row.baseAmount)}</div>
                         )}
                       </td>
-                      <td className="px-2 py-1.5">
-                        <RowMargin row={row} onPatch={(patch) => patchDiamond(row.key, patch)} />
+                      <td className="px-0.5 py-1.5">
+                        <RowMargin compact row={row} onPatch={(patch) => patchDiamond(row.key, patch)} />
                       </td>
-                      <td className="px-2 py-1.5">
-                        <div className="flex items-center gap-1">
-                          <Input
-                            className="h-9 w-36"
-                            aria-label={`Link row ${index + 1}`}
-                            value={row.link}
-                            placeholder="https://"
-                            onChange={(e) => patchDiamond(row.key, { link: e.target.value })}
-                          />
-                          <DiamondLinkIcon link={row.link} />
-                        </div>
+                      <td className="px-0.5 py-1.5">
+                        <RowLink
+                          index={index}
+                          link={row.link}
+                          onChange={(link) => patchDiamond(row.key, { link })}
+                        />
                       </td>
-                      <td className="px-2 py-1.5 whitespace-nowrap">
+                      <td className="px-0.5 py-1.5 text-right whitespace-nowrap">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
+                          className="size-6"
                           aria-label={`Copy diamond row ${index + 1}`}
                           onClick={() => copyDiamond(row)}
                         >
@@ -948,6 +956,7 @@ export function QuotationForm({
                           type="button"
                           variant="ghost"
                           size="icon"
+                          className="size-6"
                           aria-label={`Delete diamond row ${index + 1}`}
                           onClick={() => setConfirmRemoveDiamond(row.key)}
                         >
@@ -967,19 +976,19 @@ export function QuotationForm({
                 {item.diamonds.length > 0 && (
                   <tfoot className="border-t-2 border-border bg-muted/40 text-sm font-semibold">
                     <tr>
-                       <td colSpan={9} className="px-2 py-2 text-right">
+                       <td colSpan={9} className="px-1 py-2 text-right">
                         Diamond total
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{diamondTotalPieces}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{itemWeight.toFixed(3)}</td>
+                      <td className="px-1 py-2 text-right tabular-nums">{diamondTotalPieces}</td>
+                      <td className="px-1 py-2 text-right tabular-nums">{itemWeight.toFixed(3)}</td>
                       <td />
-                       <td className="px-2 py-2 text-right tabular-nums">{fmt(item.diamondAmount)}</td>
+                       <td className="px-1 py-2 text-right tabular-nums">{fmt(item.diamondAmount)}</td>
                       <td colSpan={3} />
                     </tr>
                   </tfoot>
                 )}
               </table>
-              <div className="divide-y divide-border sm:hidden">
+              <div className="divide-y divide-border lg:hidden">
                 {item.diamonds.map((row, index) => {
                   const moiss = row.type === "Moissanite";
                   const rateField = moiss ? "moissPricePerCt" : "lgdPricePerCt";
@@ -1406,8 +1415,47 @@ export function DiamondLinkIcon({ link }: { link: string }) {
   );
 }
 
-function RowMargin({ row, onPatch }: { row: DiamondRow; onPatch: (p: Partial<DiamondRow>) => void }) {
+/** Link cell for the one-line diamond table: an icon that opens the URL box. */
+function RowLink({ index, link, onChange }: { index: number; link: string; onChange: (link: string) => void }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant={link ? "secondary" : "ghost"}
+          size="icon"
+          className="size-6"
+          title={link || "Add link"}
+          aria-label={`Link row ${index + 1}`}
+        >
+          <Link2 className="size-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex items-center gap-1 p-2">
+        <Input value={link} placeholder="https://" onChange={(e) => onChange(e.target.value)} />
+        <DiamondLinkIcon link={link} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function RowMargin({
+  row,
+  onPatch,
+  compact = false,
+}: {
+  row: DiamondRow;
+  onPatch: (p: Partial<DiamondRow>) => void;
+  compact?: boolean;
+}) {
   if (!row.rowMarginOn) {
+    if (compact) {
+      return (
+        <Button type="button" variant="outline" size="sm" className="h-8 w-full px-0" title="Add Margin" aria-label="Add Margin" onClick={() => onPatch({ rowMarginOn: true })}>
+          <Percent className="size-3" />
+        </Button>
+      );
+    }
     return (
       <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => onPatch({ rowMarginOn: true })}>
         <Percent className="mr-1 size-3" /> Add Margin
@@ -1418,7 +1466,7 @@ function RowMargin({ row, onPatch }: { row: DiamondRow; onPatch: (p: Partial<Dia
     <div className="flex items-center gap-1">
       <Input
         aria-label="Row margin %"
-        className="h-8 w-20 text-right"
+        className={compact ? "h-8 min-w-0 flex-1 px-1 text-right text-xs md:text-xs" : "h-8 w-20 text-right"}
         type="number"
         min={0}
         step="0.01"
@@ -1426,9 +1474,13 @@ function RowMargin({ row, onPatch }: { row: DiamondRow; onPatch: (p: Partial<Dia
         placeholder="0"
         onChange={(e) => onPatch({ rowMarginPct: Math.max(0, toNumber(e.target.value)) })}
       />
-      <span className="text-xs">%</span>
-      <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Remove row margin" onClick={() => onPatch({ rowMarginOn: false, rowMarginPct: 0 })}>
-        <Trash2 className="size-3.5 text-destructive" />
+      {!compact && <span className="text-xs">%</span>}
+      <Button type="button" variant="ghost" size="icon" className={compact ? "size-5 shrink-0" : "size-8"} aria-label="Remove row margin" onClick={() => onPatch({ rowMarginOn: false, rowMarginPct: 0 })}>
+        {compact ? (
+          <X className="size-3.5 text-muted-foreground" />
+        ) : (
+          <Trash2 className="size-3.5 text-destructive" />
+        )}
       </Button>
     </div>
   );
