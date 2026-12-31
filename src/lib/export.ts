@@ -2,6 +2,7 @@ import {
   currencySymbol,
   diamondLabelFor,
   diamondTypeName,
+  parseDiamondType,
   type DiamondTypeLabels,
   safeUrl,
   formatCurrency,
@@ -108,8 +109,10 @@ export async function exportQuotationsToExcel(quotations: Quotation[], fileName:
         Pieces: d.pieces,
         "Total Weight (CT)": d.totalWeightCt,
         "LGD per Carat (₹)": d.lgdRateFinal,
+        "Natural per Carat (₹)": d.natRateFinal,
         "Moissanite per Carat (₹)": d.moissRateFinal,
         "LGD Amount (₹)": d.lgdAmount,
+        "Natural Amount (₹)": d.natAmount,
         "Moissanite Amount (₹)": d.moissAmount,
         Link: d.link,
       })),
@@ -672,7 +675,8 @@ async function loadDiamondTypeLabels(): Promise<DiamondTypeLabels> {
     const { listDropdownOptions } = await import("./dropdowns.functions");
     const labels: DiamondTypeLabels = {};
     for (const o of await listDropdownOptions()) {
-      if (o.list_key === "diamond_type" && (o.value === "Lab-Grown" || o.value === "Moissanite")) labels[o.value] = o.label;
+      const t = o.list_key === "diamond_type" ? parseDiamondType(o.value) : undefined;
+      if (t && !labels[t]) labels[t] = o.label;
     }
     return labels;
   } catch {

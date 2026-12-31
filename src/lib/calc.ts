@@ -186,13 +186,33 @@ export function lookupRates(
   };
 }
 
-/** Per-carat rate from the chart for the diamond type chosen on that row. */
+/**
+ * Maps a stored value, dropdown value or dropdown label to a canonical diamond type.
+ * Matches by keyword so "NATURAL DIAMOND" and "Natural" both resolve to Natural.
+ * Returns undefined when the text names none of the three types.
+ */
+export function parseDiamondType(value: unknown): DiamondType | undefined {
+  const s = String(value ?? "").trim().toLowerCase();
+  if (!s) return undefined;
+  if (s.includes("moiss")) return "Moissanite";
+  if (s.includes("natural")) return "Natural";
+  if (s.includes("lab")) return "Lab-Grown";
+  return undefined;
+}
+
+/** Stored diamond type for a row or item. Older rows only ever held Lab-Grown or Moissanite. */
+export function normalizeDiamondType(value: unknown): DiamondType {
+  return parseDiamondType(value) ?? "Lab-Grown";
+}
+
+/** Per-carat rate from the chart for the diamond type chosen on that row. Natural has no chart rate. */
 export function rateForType(
   prices: DiamondPrice[],
   shape: string,
   sizeLabel: string,
   type: DiamondType,
 ): number {
+  if (type === "Natural") return 0;
   const rates = lookupRates(prices, shape, sizeLabel);
   return type === "Moissanite" ? rates.moiss : rates.lgd;
 }
@@ -222,10 +242,13 @@ export function emptyDiamondRow(): DiamondRow {
     amount: 0,
     lgdPricePerCt: 0,
     moissPricePerCt: 0,
+    natPricePerCt: 0,
     lgdAmount: 0,
     moissAmount: 0,
+    natAmount: 0,
     lgdRateFinal: 0,
     moissRateFinal: 0,
+    natRateFinal: 0,
     link: "",
     rowMarginOn: false,
     rowMarginPct: 0,
@@ -260,14 +283,18 @@ export function withDiamondAmount(row: DiamondRow, marginPct = 0, stackItemMargi
   const rowMarginPct = round2(Math.max(0, toNumber(row.rowMarginPct)));
   const itemPct = rowMarginOn && !stackItemMargin ? 0 : toNumber(marginPct);
   const m = (1 + itemPct / 100) * (1 + (rowMarginOn ? rowMarginPct : 0) / 100);
+  const type = normalizeDiamondType(row.type);
   const lgdBase = round2(toNumber(row.lgdPricePerCt));
   const moissBase = round2(toNumber(row.moissPricePerCt));
+  const natBase = round2(toNumber(row.natPricePerCt));
   const lgdRateFinal = round2(lgdBase * m);
   const moissRateFinal = round2(moissBase * m);
-  const pricePerCt = row.type === "Moissanite" ? moissRateFinal : lgdRateFinal;
-  const baseRate = row.type === "Moissanite" ? moissBase : lgdBase;
+  const natRateFinal = round2(natBase * m);
+  const pricePerCt = type === "Moissanite" ? moissRateFinal : type === "Natural" ? natRateFinal : lgdRateFinal;
+  const baseRate = type === "Moissanite" ? moissBase : type === "Natural" ? natBase : lgdBase;
   return {
     ...row,
+    type,
     size: String(row.size ?? ""),
     pieces: Math.max(0, Math.round(toNumber(row.pieces))),
     totalWeightCt,
@@ -276,10 +303,13 @@ export function withDiamondAmount(row: DiamondRow, marginPct = 0, stackItemMargi
     baseAmount: round2(totalWeightCt * baseRate),
     lgdPricePerCt: lgdBase,
     moissPricePerCt: moissBase,
+    natPricePerCt: natBase,
     lgdRateFinal,
     moissRateFinal,
+    natRateFinal,
     lgdAmount: round2(totalWeightCt * lgdRateFinal),
     moissAmount: round2(totalWeightCt * moissRateFinal),
+    natAmount: round2(totalWeightCt * natRateFinal),
     pricePerCt,
     amount: round2(totalWeightCt * pricePerCt),
   };
@@ -311,6 +341,7 @@ export function emptyItem(defaults?: Partial<QuotationItem>): QuotationItem {
     metalOptions: [],
     lgdAmount: 0,
     moissAmount: 0,
+    natAmount: 0,
     diamondMarginPct: 0,
     stackItemMargin: false,
     ...defaults,
@@ -428,11 +459,12 @@ export function optionRows(item: QuotationItem, marginPct = 0): OptionRow[] {
  */
 export function recalcItem(item: QuotationItem): QuotationItem {
   const diamondMarginPct = round2(toNumber(item.diamondMarginPct));
-  const diamondType: DiamondType = item.diamondType === "Moissanite" ? "Moissanite" : "Lab-Grown";
-  const diamonds = (item.diamonds ?? []).map((d) => withDiamondAmount({ ...d, type: d.type === "Moissanite" ? "Moissanite" : "Lab-Grown" }, diamondMarginPct, Boolean(item.stackItemMargin)));
+  const diamondType: DiamondType = normalizeDiamondType(item.diamondType);
+  const diamonds = (item.diamonds ?? []).map((d) => withDiamondAmount({ ...d, type: normalizeDiamondType(d.type) }, diamondMarginPct, Boolean(item.stackItemMargin)));
   const lgdAmount = round2(diamonds.reduce((sum, d) => sum + (d.type === "Lab-Grown" ? d.lgdAmount : 0), 0));
   const moissAmount = round2(diamonds.reduce((sum, d) => sum + (d.type === "Moissanite" ? d.moissAmount : 0), 0));
-  const selectedDiamondAmount = round2(lgdAmount + moissAmount);
+  const natAmount = round2(diamonds.reduce((sum, d) => sum + (d.type === "Natural" ? d.natAmount : 0), 0));
+  const selectedDiamondAmount = round2(lgdAmount + moissAmount + natAmount);
   const base = {
     ...item,
     baseGrams14: round3(toNumber(item.baseGrams14)),
@@ -448,6 +480,7 @@ export function recalcItem(item: QuotationItem): QuotationItem {
     diamonds,
     lgdAmount,
     moissAmount,
+    natAmount,
   };
   const metalOptions = (item.metalOptions ?? []).map((o) => recalcOption(base, o));
   const primary = metalOptions.find((o) => o.visible && o.grams > 0) ?? metalOptions[0];
@@ -486,16 +519,17 @@ export function recalcItem(item: QuotationItem): QuotationItem {
 
 /** A mixed item prints one combined selected-row total, never unselected alternatives. */
 export function diamondLabelFor(item: QuotationItem, labels?: DiamondTypeLabels): string {
-  const types = new Set(item.diamonds.map((d) => d.type));
+  const types = new Set(item.diamonds.map((d) => normalizeDiamondType(d.type)));
   if (types.size > 1) return "Diamonds";
-  return diamondTypeName(types.has("Moissanite") || (!types.size && item.diamondType === "Moissanite") ? "Moissanite" : "Lab-Grown", labels);
+  const only = types.size ? [...types][0] : normalizeDiamondType(item.diamondType);
+  return diamondTypeName(only, labels);
 }
 
 /** Display names from Manage Dropdowns (diamond_type is rename-only); stored values stay fixed. */
 export type DiamondTypeLabels = Partial<Record<DiamondType, string>>;
 
 export function diamondTypeName(type: DiamondType | string | undefined, labels?: DiamondTypeLabels): string {
-  const key: DiamondType = type === "Moissanite" ? "Moissanite" : "Lab-Grown";
+  const key = normalizeDiamondType(type);
   return labels?.[key]?.trim() || key;
 }
 

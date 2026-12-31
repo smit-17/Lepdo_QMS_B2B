@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { listDropdownOptions, type DropdownOption } from "@/lib/dropdowns.functions";
-import { CATEGORIES } from "@/lib/types";
+import { CATEGORIES, DIAMOND_TYPES, type DiamondType } from "@/lib/types";
+import { normalizeDiamondType, parseDiamondType } from "@/lib/calc";
 
 export const dropdownsQuery = queryOptions({
   queryKey: ["dropdown-options"],
@@ -23,12 +24,24 @@ export function choicesFor(
   return list;
 }
 
+const DIAMOND_TYPE_DEFAULTS: Record<DiamondType, string> = {
+  "Lab-Grown": "Lab Grown Diamond",
+  Natural: "Natural Diamond",
+  Moissanite: "Moissanite Diamond",
+};
+
 export function useDropdowns() {
   const q = useQuery(dropdownsQuery);
   const all = q.data;
-  const diamondTypeLabel = (v: string) =>
-    all?.find((o) => o.list_key === "diamond_type" && o.value === v)?.label ??
-    (v === "Moissanite" ? "Moissanite Diamond" : "Lab Grown Diamond");
+  // Each stored value resolves to one canonical type; the label is display text only.
+  const diamondTypeRows = (all ?? []).filter((o) => o.list_key === "diamond_type");
+  const diamondTypeLabel = (t: DiamondType) =>
+    diamondTypeRows.find((o) => parseDiamondType(o.value) === t)?.label ?? DIAMOND_TYPE_DEFAULTS[t];
+  const diamondTypeLabels: Record<DiamondType, string> = {
+    "Lab-Grown": diamondTypeLabel("Lab-Grown"),
+    Natural: diamondTypeLabel("Natural"),
+    Moissanite: diamondTypeLabel("Moissanite"),
+  };
   return {
     all,
     categories: (current?: string) => choicesFor(all, "category", [...CATEGORIES], current),
@@ -37,7 +50,20 @@ export function useDropdowns() {
       return list.length ? list : fallback.map((v) => ({ value: v, label: v }));
     },
     diamondTypeLabel,
-    diamondTypes: (current?: string) =>
-      choicesFor(all, "diamond_type", ["Lab-Grown", "Moissanite"], current),
+    diamondTypeLabels,
+    /** The three diamond types, in dropdown order; a type missing from the list is still offered. */
+    diamondTypes: (current?: string): Choice[] => {
+      const list: Choice[] = [];
+      for (const o of diamondTypeRows.filter((r) => r.active)) {
+        const t = parseDiamondType(o.value) ?? parseDiamondType(o.label);
+        if (t && !list.some((c) => c.value === t)) list.push({ value: t, label: o.label });
+      }
+      for (const t of DIAMOND_TYPES) {
+        if (!list.some((c) => c.value === t)) list.push({ value: t, label: diamondTypeLabels[t] });
+      }
+      const cur = current ? normalizeDiamondType(current) : undefined;
+      if (cur && !list.some((c) => c.value === cur)) list.push({ value: cur, label: diamondTypeLabels[cur] });
+      return list;
+    },
   };
 }

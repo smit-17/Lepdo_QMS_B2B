@@ -224,7 +224,7 @@ export function QuotationForm({
 
   const options = optionRows(item, toNumber(marginPct));
   const itemWeight = itemDiamondWeight(item);
-  const diamondLabel = diamondLabelFor(item, { "Lab-Grown": dropdowns.diamondTypeLabel("Lab-Grown"), Moissanite: dropdowns.diamondTypeLabel("Moissanite") });
+  const diamondLabel = diamondLabelFor(item, dropdowns.diamondTypeLabels);
 
   function pickCustomer(c: Customer) {
     setCustomerId(c.id);
@@ -907,10 +907,12 @@ export function QuotationForm({
                       </td>
                       {(() => {
                          const isMoiss = row.type === "Moissanite";
-                         const f = isMoiss ? "moissPricePerCt" : "lgdPricePerCt";
+                         const isNat = row.type === "Natural";
+                         const f = isMoiss ? "moissPricePerCt" : isNat ? "natPricePerCt" : "lgdPricePerCt";
+                         const tag = isMoiss ? "Moiss." : isNat ? "Natural" : "LGD";
                         return <td className="px-0.5 py-1.5">
                           <Input
-                            aria-label={`${isMoiss ? "Moiss." : "LGD"} /ct row ${index + 1}`}
+                            aria-label={`${tag} /ct row ${index + 1}`}
                             className="h-8 px-1.5 text-xs md:text-xs text-right"
                             type="number"
                             min={0}
@@ -920,7 +922,7 @@ export function QuotationForm({
                           />
                           {item.diamondMarginPct > 0 && (
                             <div className="mt-0.5 text-right text-[10px] text-muted-foreground tabular-nums">
-                              +{item.diamondMarginPct}% = {fmt(isMoiss ? row.moissRateFinal : row.lgdRateFinal)}
+                              +{item.diamondMarginPct}% = {fmt(isMoiss ? row.moissRateFinal : isNat ? row.natRateFinal : row.lgdRateFinal)}
                             </div>
                           )}
                         </td>;
@@ -991,7 +993,9 @@ export function QuotationForm({
               <div className="divide-y divide-border lg:hidden">
                 {item.diamonds.map((row, index) => {
                   const moiss = row.type === "Moissanite";
-                  const rateField = moiss ? "moissPricePerCt" : "lgdPricePerCt";
+                  const natural = row.type === "Natural";
+                  const rateField = moiss ? "moissPricePerCt" : natural ? "natPricePerCt" : "lgdPricePerCt";
+                  const rateTag = moiss ? "Moiss." : natural ? "Natural" : "LGD";
                   return <div key={row.key} className="space-y-3 p-3">
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                       <strong className="min-w-0 text-sm">Diamond {index + 1}</strong>
@@ -1008,7 +1012,7 @@ export function QuotationForm({
                       {(["color", "clarity", "cut", "certificate"] as const).map((field) => <Field key={field} label={field}><Input value={row[field]} onChange={(e) => patchDiamond(row.key, { [field]: e.target.value })} /></Field>)}
                       <Field label="Pieces"><Input type="number" min={0} value={row.pieces || ""} onChange={(e) => patchDiamond(row.key, { pieces: toNumber(e.target.value) })} /></Field>
                       <Field label="Total weight (ct)"><DecimalInput aria-label={`Total weight mobile row ${index + 1}`} value={row.totalWeightCt} onValue={(v) => patchDiamond(row.key, { totalWeightCt: v })} /></Field>
-                      <Field label={`${moiss ? "Moiss." : "LGD"} /ct (${sym})`}><Input aria-label={`${moiss ? "Moiss." : "LGD"} /ct row ${index + 1}`} type="number" min={0} step="0.01" value={row[rateField] || ""} onChange={(e) => patchDiamond(row.key, { [rateField]: toNumber(e.target.value) })} />{item.diamondMarginPct > 0 && <span className="text-xs text-muted-foreground">+{item.diamondMarginPct}% = {fmt(row.pricePerCt)}</span>}</Field>
+                      <Field label={`${rateTag} /ct (${sym})`}><Input aria-label={`${rateTag} /ct row ${index + 1}`} type="number" min={0} step="0.01" value={row[rateField] || ""} onChange={(e) => patchDiamond(row.key, { [rateField]: toNumber(e.target.value) })} />{item.diamondMarginPct > 0 && <span className="text-xs text-muted-foreground">+{item.diamondMarginPct}% = {fmt(row.pricePerCt)}</span>}</Field>
                       <ReadonlyAmount label="Amount" value={fmt(row.amount)} />
                     </div>
                     <RowMargin row={row} onPatch={(patch) => patchDiamond(row.key, patch)} />
@@ -1071,7 +1075,7 @@ export function QuotationForm({
                 <div className="text-sm font-semibold">
                   Item {index + 1} · {row.idSku || "Untitled"}
                 </div>
-                 <FinalOptionsTable rows={optionRows(row, toNumber(marginPct))} fmt={fmt} diamondLabel={diamondLabelFor(row, { "Lab-Grown": dropdowns.diamondTypeLabel("Lab-Grown"), Moissanite: dropdowns.diamondTypeLabel("Moissanite") })} />
+                 <FinalOptionsTable rows={optionRows(row, toNumber(marginPct))} fmt={fmt} diamondLabel={diamondLabelFor(row, dropdowns.diamondTypeLabels)} />
               </div>
             ))}
 

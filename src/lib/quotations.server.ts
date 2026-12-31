@@ -1,5 +1,5 @@
 import { db } from "./db.server";
-import { buildTotals, newKey, recalcItem, round2, round3, toNumber } from "./calc";
+import { buildTotals, newKey, normalizeDiamondType, recalcItem, round2, round3, toNumber } from "./calc";
 import type {
   DiamondPrice,
   DiamondRow,
@@ -95,7 +95,7 @@ function normalizeImages(value: unknown): QuotationImage[] {
 
 function normalizeDiamondRow(raw: unknown): DiamondRow {
   const d = (raw ?? {}) as Record<string, unknown>;
-  const type: DiamondType = text(d["type"]) === "Moissanite" ? "Moissanite" : "Lab-Grown";
+  const type: DiamondType = normalizeDiamondType(d["type"]);
   return {
     key: text(d["key"]) || newKey("d"),
     description: text(d["description"]),
@@ -117,10 +117,15 @@ function normalizeDiamondRow(raw: unknown): DiamondRow {
     moissPricePerCt: round2(
       toNumber(d["moissPricePerCt"]) || (type === "Moissanite" ? toNumber(d["pricePerCt"]) : 0),
     ),
+    natPricePerCt: round2(
+      toNumber(d["natPricePerCt"]) || (type === "Natural" ? toNumber(d["pricePerCt"]) : 0),
+    ),
     lgdAmount: 0,
     moissAmount: 0,
+    natAmount: 0,
     lgdRateFinal: 0,
     moissRateFinal: 0,
+    natRateFinal: 0,
     link: text(d["link"]),
     rowMarginOn: d["rowMarginOn"] === true,
     rowMarginPct: Math.max(0, toNumber(d["rowMarginPct"])),
@@ -142,7 +147,7 @@ function normalizeItem(raw: unknown): QuotationItem {
     makingRatePerGram: toNumber(i["makingRatePerGram"]),
     makingCharges: toNumber(i["makingCharges"]),
     diamonds: (Array.isArray(i["diamonds"]) ? i["diamonds"] : []).map((raw) => normalizeDiamondRow({ ...((raw ?? {}) as Record<string, unknown>), type: ((raw ?? {}) as Record<string, unknown>)["type"] ?? i["diamondType"] })),
-    diamondType: text(i["diamondType"]) === "Moissanite" ? "Moissanite" : "Lab-Grown",
+    diamondType: normalizeDiamondType(i["diamondType"]),
     diamondAmount: toNumber(i["diamondAmount"]),
     subtotal: toNumber(i["subtotal"]),
     baseGrams14: toNumber(i["baseGrams14"]),
@@ -169,6 +174,7 @@ function normalizeItem(raw: unknown): QuotationItem {
     }),
     lgdAmount: 0,
     moissAmount: 0,
+    natAmount: 0,
     diamondMarginPct: toNumber(i["diamondMarginPct"]),
     stackItemMargin: i["stackItemMargin"] === true,
   });

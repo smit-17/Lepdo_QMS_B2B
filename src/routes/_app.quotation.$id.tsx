@@ -46,8 +46,7 @@ export const Route = createFileRoute("/_app/quotation/$id")({
 function ViewQuotationPage() {
   const { id } = Route.useParams();
   const quotation = useSuspenseQuery(quotationQuery(id)).data;
-  const { diamondTypeLabel } = useDropdowns();
-  const labels = { "Lab-Grown": diamondTypeLabel("Lab-Grown"), Moissanite: diamondTypeLabel("Moissanite") };
+  const { diamondTypeLabels: labels } = useDropdowns();
   const fmt = (v: number) => formatCurrency(v, quotation?.currency ?? "INR");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);

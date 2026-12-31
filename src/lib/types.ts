@@ -61,7 +61,7 @@ export type QuotationImage = {
   url: string;
 };
 
-export const DIAMOND_TYPES = ["Lab-Grown", "Moissanite"] as const;
+export const DIAMOND_TYPES = ["Lab-Grown", "Natural", "Moissanite"] as const;
 export type DiamondType = (typeof DIAMOND_TYPES)[number];
 
 /**
@@ -87,11 +87,15 @@ export type DiamondRow = {
   /** Lab-grown and Moissanite rates are both kept: they are alternative options. */
   lgdPricePerCt: number;
   moissPricePerCt: number;
+  /** Natural diamonds have no chart rate: their Price/CT is entered manually. */
+  natPricePerCt: number;
   lgdAmount: number;
   moissAmount: number;
+  natAmount: number;
   /** Per-carat rates after the item's diamond margin % (derived). */
   lgdRateFinal: number;
   moissRateFinal: number;
+  natRateFinal: number;
   link: string;
   /** Optional per-row markup on cost (0 = none). */
   rowMarginOn: boolean;
@@ -154,6 +158,7 @@ export type QuotationItem = {
   metalOptions: MetalOption[];
   lgdAmount: number;
   moissAmount: number;
+  natAmount: number;
   /** Margin % added directly to every diamond price per carat (Diamond step). */
   diamondMarginPct: number;
   /** When true, the item margin % is also applied on rows that have their own row margin. */
